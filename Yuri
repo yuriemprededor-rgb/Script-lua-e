@@ -1,0 +1,117 @@
+local UIS = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local humanoid = char:WaitForChild("Humanoid")
+
+------------------------------------------------------
+-- CONFIGURAÇÕES
+------------------------------------------------------
+local velBase = 16
+local velMax = 60
+local velMin = 8
+local velInc = 4
+
+local maxPulos = 2
+local pulos = 0
+
+local invisivel = false
+local invencivel = false
+local tempoInvencivel = 3 -- Segundos de invencibilidade (seguro)
+
+humanoid.WalkSpeed = velBase
+
+------------------------------------------------------
+-- AJUSTAR VELOCIDADE (Z / X)
+------------------------------------------------------
+UIS.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+
+	if input.KeyCode == Enum.KeyCode.Z then
+		velBase = math.clamp(velBase + velInc, velMin, velMax)
+		humanoid.WalkSpeed = velBase
+		print("Velocidade:", velBase)
+
+	elseif input.KeyCode == Enum.KeyCode.X then
+		velBase = math.clamp(velBase - velInc, velMin, velMax)
+		humanoid.WalkSpeed = velBase
+		print("Velocidade:", velBase)
+	end
+end)
+
+------------------------------------------------------
+-- PULO DUPLO
+------------------------------------------------------
+humanoid.Jumping:Connect(function()
+	if pulos < maxPulos then
+		pulos += 1
+	end
+end)
+
+humanoid.StateChanged:Connect(function(_, new)
+	if new == Enum.HumanoidStateType.Landed then
+		pulos = 0
+	end
+end)
+
+UIS.JumpRequest:Connect(function()
+	if pulos < maxPulos then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+------------------------------------------------------
+-- INVISIBILIDADE (tecla F)
+------------------------------------------------------
+local function SetInvis(estado)
+	invisivel = estado
+
+	for _, obj in ipairs(char:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.Transparency = estado and 1 or 0
+			if obj.Name == "HumanoidRootPart" then
+				obj.Transparency = 1
+			end
+		elseif obj:IsA("Decal") then
+			obj.Transparency = estado and 1 or 0
+		end
+	end
+end
+
+UIS.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+
+	if input.KeyCode == Enum.KeyCode.F then
+		SetInvis(not invisivel)
+	end
+end)
+
+------------------------------------------------------
+-- INVENCIBILIDADE (tecla C)
+------------------------------------------------------
+local function AtivarInvenc()
+	if invencivel then return end
+	invencivel = true
+
+	local h = humanoid
+	local vidaOriginal = h.Health
+
+	print("Invencível por", tempoInvencivel, "segundos")
+
+	task.spawn(function()
+		local t = tick()
+		while tick() - t < tempoInvencivel do
+			h.Health = vidaOriginal
+			task.wait(0.1)
+		end
+		invencivel = false
+		print("Invencibilidade acabou")
+	end)
+end
+
+UIS.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+
+	if input.KeyCode == Enum.KeyCode.C then
+		AtivarInvenc()
+	end
+end)
